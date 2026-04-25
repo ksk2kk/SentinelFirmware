@@ -44,7 +44,11 @@ fn main() {
     if let Some(cpu_info) = firmware.cpu_info() {
         println!();
         println!("[*] CPU Information:");
-        println!("    - Vendor: {:?}", cpu_info.vendor);
+        
+        let vendor_str = String::from_utf8_lossy(&cpu_info.vendor);
+        let vendor_clean: String = vendor_str.chars().filter(|c| c.is_ascii_graphic() || c.is_ascii_whitespace()).collect();
+        println!("    - Vendor: {}", if vendor_clean.trim().is_empty() { "Unknown" } else { vendor_clean.trim() });
+        
         println!("    - Model: {}", cpu_info.model);
         println!("    - Stepping: {}", cpu_info.stepping);
         println!();
@@ -115,6 +119,11 @@ fn main() {
     println!("========================================");
     println!();
     println!("[*] SentinelFirmware is now active and protecting your system");
+    println!();
+    println!("[*] Press Enter to exit...");
+    
+    let mut input = String::new();
+    let _ = std::io::stdin().read_line(&mut input);
 }
 
 #[cfg(not(feature = "std"))]
