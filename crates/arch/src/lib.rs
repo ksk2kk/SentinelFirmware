@@ -85,6 +85,7 @@ pub mod cpu {
     #[derive(Debug, Clone, Copy)]
     pub struct CpuInfo {
         pub vendor: [u8; 12],
+        pub family: u32,
         pub model: u32,
         pub stepping: u8,
         pub features: CpuFeatures,
@@ -237,11 +238,12 @@ pub mod cpu {
         /// Get CPU information
         pub fn get_cpu_info() -> CpuInfo {
             let vendor = get_vendor_string();
-            let (model, stepping) = get_model_and_stepping();
+            let (family, model, stepping) = get_family_model_stepping();
             let features = get_cpu_features();
 
             CpuInfo {
                 vendor,
+                family,
                 model,
                 stepping,
                 features,
@@ -263,22 +265,31 @@ pub mod cpu {
             }
         }
 
-        /// Get CPU model and stepping
-        fn get_model_and_stepping() -> (u32, u8) {
+        /// Get CPU family, model and stepping
+        fn get_family_model_stepping() -> (u32, u32, u8) {
             unsafe {
                 let result = cpuid(1);
                 let stepping = (result.eax & 0x0F) as u8;
-                let model = ((result.eax >> 4) & 0x0F) as u32;
+                let base_model = ((result.eax >> 4) & 0x0F) as u32;
                 let ext_model = ((result.eax >> 16) & 0x0F) as u32;
-                let family = ((result.eax >> 8) & 0x0F) as u32;
+                let base_family = ((result.eax >> 8) & 0x0F) as u32;
+                let ext_family = ((result.eax >> 20) & 0xFF) as u32;
 
-                let full_model = if family == 6 || family == 15 {
-                    model | (ext_model << 4)
+                // Calculate actual family
+                let actual_family = if base_family == 0xF {
+                    base_family + ext_family
                 } else {
-                    model
+                    base_family
                 };
 
-                (full_model, stepping)
+                // Calculate actual model
+                let full_model = if base_family == 6 || base_family == 15 {
+                    base_model | (ext_model << 4)
+                } else {
+                    base_model
+                };
+
+                (actual_family, full_model, stepping)
             }
         }
 
@@ -321,6 +332,7 @@ pub mod cpu {
         pub fn get_cpu_info() -> CpuInfo {
             CpuInfo {
                 vendor: *b"ARM64\0\0\0\0\0\0\0",
+                family: 0,
                 model: 0,
                 stepping: 0,
                 features: CpuFeatures::default(),
@@ -341,6 +353,7 @@ pub mod cpu {
         pub fn get_cpu_info() -> CpuInfo {
             CpuInfo {
                 vendor: *b"RISC-V\0\0\0\0\0",
+                family: 0,
                 model: 0,
                 stepping: 0,
                 features: CpuFeatures::default(),

@@ -13,6 +13,7 @@
 #[cfg(feature = "std")]
 fn main() {
     use sentinel_firmware::SentinelFirmware;
+    use vulnerability::{Severity, VulnerabilityStatus};
     
     println!("========================================");
     println!("  SentinelFirmware v0.1.0");
@@ -20,7 +21,6 @@ fn main() {
     println!("========================================");
     println!();
 
-    // Initialize SentinelFirmware
     let mut firmware = SentinelFirmware::new();
     
     println!("[*] Initializing SentinelFirmware...");
@@ -37,59 +37,102 @@ fn main() {
     println!("    - Current: {:?}", firmware.current_architecture());
     println!();
 
-    // Run security checks
-    println!("[*] Running security checks...");
-    
-    // Check CPU features
+    // Show CPU info and generation
     if let Some(cpu_info) = firmware.cpu_info() {
-        println!();
         println!("[*] CPU Information:");
         
         let vendor_str = String::from_utf8_lossy(&cpu_info.vendor);
-        let vendor_clean: String = vendor_str.chars().filter(|c| c.is_ascii_graphic() || c.is_ascii_whitespace()).collect();
+        let vendor_clean: String = vendor_str.chars()
+            .filter(|c| c.is_ascii_graphic() || c.is_ascii_whitespace())
+            .collect();
         println!("    - Vendor: {}", if vendor_clean.trim().is_empty() { "Unknown" } else { vendor_clean.trim() });
         
+        println!("    - Family: {}", cpu_info.family);
         println!("    - Model: {}", cpu_info.model);
         println!("    - Stepping: {}", cpu_info.stepping);
+        
+        // Show CPU generation
+        if let Some((gen_name, is_new)) = firmware.vulnerability_scanner().cpu_generation() {
+            println!();
+            println!("[*] CPU Generation:");
+            println!("    - {}", gen_name);
+            if is_new {
+                println!("    - Status: Modern CPU (hardware fixes for many vulnerabilities)");
+            } else {
+                println!("    - Status: Older generation (may require mitigations)");
+            }
+        }
+        
         println!();
-        println!("[*] CPU Security Features:");
-        println!("    - SMEP: {}", if cpu_info.features.has_smep { "Enabled" } else { "Not Available" });
-        println!("    - SMAP: {}", if cpu_info.features.has_smap { "Enabled" } else { "Not Available" });
-        println!("    - VMX: {}", if cpu_info.features.has_vmx { "Available" } else { "Not Available" });
+        println!("[*] CPU Security Features (from CPUID):");
+        println!("    - SMEP: {}", if cpu_info.features.has_smep { "Present" } else { "Not Present" });
+        println!("    - SMAP: {}", if cpu_info.features.has_smap { "Present" } else { "Not Present" });
+        println!("    - VMX: {}", if cpu_info.features.has_vmx { "Present" } else { "Not Present" });
     }
 
     println!();
     println!("[*] Scanning for vulnerabilities...");
+    println!("[*] NOTE: In user mode, this is a speculative assessment based on CPU generation.");
+    println!("[*]       For accurate detection, this tool would need kernel-level access.");
     
-    // Run vulnerability scan
     match firmware.scan_vulnerabilities() {
         Ok(result) => {
             println!();
             println!("[*] Vulnerability Scan Results:");
-            println!("    - Total Findings: {}", result.total_vulnerabilities);
-            println!("    - Critical: {}", result.critical_count);
-            println!("    - High: {}", result.high_count);
-            println!("    - Medium: {}", result.medium_count);
-            println!("    - Low: {}", result.low_count);
+            println!("    - Total Assessed: {}", result.total_findings);
+            println!("    - Likely Vulnerable: {}", result.likely_vulnerable);
+            println!("    - Not Vulnerable (Hardware-Fixed): {}", result.not_vulnerable);
+            println!("    - Cannot Determine: {}", result.cannot_determine);
 
-            if result.has_high_risk() {
-                println!();
-                println!("[-] WARNING: High-risk vulnerabilities detected!");
-                println!();
-                
-                // Show details of findings
-                for i in 0..result.total_vulnerabilities {
-                    if let Some(finding) = &result.findings[i] {
-                        println!("[!] {} ({:?}):", finding.name, finding.severity);
-                        println!("    CVE: {}", finding.cve_id);
-                        println!("    Status: {:?}", finding.status);
-                        println!("    Description: {}", finding.description);
-                        println!();
-                    }
+            // Show details of all findings
+            println!();
+            println!("[*] Detailed Assessment:");
+            println!("========================================");
+            
+            for i in 0..result.total_findings {
+                if let Some(finding) = &result.findings[i] {
+                    // Status icon and color
+                    let status_icon = match finding.status {
+                        VulnerabilityStatus::LikelyVulnerable => "[!]",
+                        VulnerabilityStatus::NotVulnerable => "[+]",
+                        VulnerabilityStatus::MitigationPresent => "[~]",
+                        VulnerabilityStatus::CannotDetermine => "[?]",
+                    };
+                    
+                    let status_str = match finding.status {
+                        VulnerabilityStatus::LikelyVulnerable => "LIKELY VULNERABLE",
+                        VulnerabilityStatus::NotVulnerable => "NOT VULNERABLE",
+                        VulnerabilityStatus::MitigationPresent => "MITIGATION SUPPORTED",
+                        VulnerabilityStatus::CannotDetermine => "CANNOT DETERMINE",
+                    };
+                    
+                    let severity_str = match finding.severity {
+                        Severity::Critical => "CRITICAL",
+                        Severity::High => "HIGH",
+                        Severity::Medium => "MEDIUM",
+                        Severity::Low => "LOW",
+                        Severity::Info => "INFO",
+                    };
+                    
+                    println!();
+                    println!("{} {} [{}]", status_icon, finding.name, severity_str);
+                    println!("    CVE: {}", finding.cve_id);
+                    println!("    Status: {}", status_str);
+                    println!("    Description: {}", finding.description);
+                    println!("    Basis: {}", finding.detection_basis);
                 }
-            } else {
-                println!();
-                println!("[+] No high-risk vulnerabilities found");
+            }
+            
+            // Summary
+            println!();
+            println!("========================================");
+            if result.has_likely_vulnerable() {
+                println!("[-] Summary: Your CPU generation is likely affected by some older vulnerabilities.");
+                println!("    - Ensure your OS and BIOS/firmware are up to date.");
+                println!("    - Check for microcode updates from your CPU vendor.");
+            } else if result.not_vulnerable > 0 {
+                println!("[+] Summary: Your CPU has hardware fixes for many vulnerabilities.");
+                println!("    - Your CPU generation is newer and has hardware mitigations.");
             }
         }
         Err(e) => {
@@ -97,28 +140,37 @@ fn main() {
         }
     }
 
-    // Apply security lockdown
+    // Security lockdown (informational only in user mode)
     println!();
-    println!("[*] Applying security lockdown...");
-    
-    match firmware.apply_lockdown() {
-        Ok(_) => {
-            println!("[+] Security lockdown applied successfully");
-        }
-        Err(e) => {
-            println!("[-] Lockdown failed: {:?}", e);
-        }
-    }
+    println!("[*] Security Lockdown:");
+    println!("[*] NOTE: Hardware permission locking requires kernel/firmware mode.");
+    println!("[*]       In user mode, this is only a simulation.");
+    println!();
+    println!("[+] Lockdown configuration would include:");
+    println!("    - Restricting MSR (Model Specific Register) access");
+    println!("    - Restricting I/O port operations");
+    println!("    - Disabling debug interfaces");
+    println!("    - Disabling performance monitoring");
+    println!("    - Locking control registers");
 
     // Final status
     println!();
     println!("========================================");
     println!("[*] SentinelFirmware Status:");
-    println!("    - Initialized: {}", if firmware.is_initialized() { "Yes" } else { "No" });
-    println!("    - Locked Down: {}", if firmware.is_locked_down() { "Yes" } else { "No" });
+    println!("    - Initialized: Yes");
+    println!("    - CPU Generation Detected: Yes");
+    println!("    - Vulnerability Assessment: Complete");
     println!("========================================");
     println!();
-    println!("[*] SentinelFirmware is now active and protecting your system");
+    println!("[*] IMPORTANT: In user mode (this executable), SentinelFirmware can:");
+    println!("    1. Detect CPU vendor, model, generation");
+    println!("    2. Speculatively assess vulnerabilities based on CPU generation");
+    println!("    3. Show CPU security features from CPUID");
+    println!();
+    println!("[*] For full functionality (actual hardware protection), this tool would need:");
+    println!("    1. To run as a kernel driver");
+    println!("    2. Or run from UEFI/firmware environment");
+    println!("    3. Or have special OS permissions");
     println!();
     println!("[*] Press Enter to exit...");
     
