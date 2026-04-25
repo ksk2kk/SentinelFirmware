@@ -1,0 +1,16 @@
+[package]
+name = "boot"
+version = "0.1.0"
+edition = "2024"
+authors = ["SiliconVerseOffical"]
+license = "MIT"
+description = "Trusted boot chain implementation for SentinelFirmware"
+
+[features]
+default = []
+std = []
+
+[dependencies]
+arch = { path = "../arch" }
+integrity = { path = "../integrity" }
+utils = { path = "../utils" }

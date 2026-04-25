@@ -1,0 +1,54 @@
+[package]
+name = "sentinel_firmware"
+version = "0.1.0"
+edition = "2024"
+authors = ["SiliconVerseOffical"]
+license = "MIT"
+description = "Cross-architecture secure firmware runtime for ARM64/RISC-V/x86"
+repository = "https://github.com/SiliconVerseOffical/SentinelFirmware"
+keywords = ["firmware", "security", "boot", "cross-architecture", "trusted"]
+categories = ["embedded", "security", "os"]
+
+[workspace]
+members = [
+    "crates/arch",
+    "crates/boot",
+    "crates/integrity",
+    "crates/vulnerability",
+    "crates/hardware",
+    "crates/utils",
+]
+
+[features]
+default = ["std"]
+std = [
+    "arch/std",
+    "boot/std",
+    "integrity/std",
+    "vulnerability/std",
+    "hardware/std",
+    "utils/std",
+]
+no_std = []
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.dev]
+opt-level = 0
+debug = true
+panic = "abort"
+
+[dependencies]
+arch = { path = "crates/arch" }
+boot = { path = "crates/boot" }
+integrity = { path = "crates/integrity" }
+vulnerability = { path = "crates/vulnerability" }
+hardware = { path = "crates/hardware" }
+utils = { path = "crates/utils" }
+
+[dev-dependencies]

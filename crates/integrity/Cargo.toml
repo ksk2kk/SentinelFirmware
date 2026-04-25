@@ -1,0 +1,15 @@
+[package]
+name = "integrity"
+version = "0.1.0"
+edition = "2024"
+authors = ["SiliconVerseOffical"]
+license = "MIT"
+description = "System integrity verification for SentinelFirmware"
+
+[features]
+default = []
+std = []
+
+[dependencies]
+arch = { path = "../arch" }
+utils = { path = "../utils" }

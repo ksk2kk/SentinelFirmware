@@ -1,0 +1,40 @@
+[build]
+target = "x86_64-pc-windows-msvc"
+
+[target.x86_64-unknown-linux-gnu]
+rustflags = [
+    "-C", "target-feature=+rdrand,+rdseed,+smx,+vmx",
+    "-C", "link-arg=-nostdlib",
+    "-C", "link-arg=-static",
+]
+
+[target.x86_64-pc-windows-msvc]
+rustflags = [
+    "-C", "target-feature=+rdrand,+rdseed",
+]
+
+[target.aarch64-unknown-linux-gnu]
+rustflags = [
+    "-C", "target-feature=+neon,+crypto",
+]
+
+[target.riscv64gc-unknown-linux-gnu]
+rustflags = [
+    "-C", "target-feature=+a,+c,+d,+f,+m",
+]
+
+[unstable]
+build-std = ["core", "alloc", "compiler_builtins"]
+build-std-features = ["compiler-builtins-mem"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.dev]
+opt-level = 0
+debug = true
+panic = "abort"
